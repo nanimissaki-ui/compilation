@@ -1,0 +1,158 @@
+import re
+
+KEYWORDS = {"int", "float", "if", "else", "while", "return"}
+
+OPERATORS = ["==", "!=", "<=", ">=", "&&", "||", "++", "--"]
+ONE_OPERATORS = "+-*/=<>!"
+SEPARATORS = ";,(){}"
+
+
+# ========== TP1: REGULAR EXPRESSIONS ==========
+
+pattern = re.compile(
+    r"(?P<SPACE>\s+)|"
+    r"(?P<REAL>[0-9]+\.[0-9]+)|"
+    r"(?P<INTEGER>[0-9]+)|"
+    r"(?P<ID>[A-Za-z_][A-Za-z0-9_]*)|"
+    r"(?P<OP>==|!=|<=|>=|&&|\|\||\+\+|--|[+\-*/=<>!])|"
+    r"(?P<SEP>[;,(){}])|"
+    r"(?P<ERROR>.)"
+)
+
+
+def lexical_analysis_regex(code):
+    tokens = []
+
+    for m in pattern.finditer(code):
+        kind = m.lastgroup
+        word = m.group()
+
+        if kind == "SPACE":
+            continue
+
+        if kind == "ID":
+            kind = "KEYWORD" if word in KEYWORDS else "IDENTIFIER"
+
+        if kind == "OP":
+            kind = "OPERATOR"
+
+        if kind == "SEP":
+            kind = "SEPARATOR"
+
+        if kind == "ERROR":
+            kind = "ERROR"
+
+        if kind in ["REAL", "INTEGER"]:
+            tokens.append((kind, word, m.start()))
+        else:
+            tokens.append((kind, word, m.start()))
+
+    return tokens
+
+
+# ========== TP2: FINITE AUTOMATA ==========
+
+def is_letter(c):
+    return c.isascii() and c.isalpha()
+
+
+def is_digit(c):
+    return c in "0123456789"
+
+
+def lexical_analysis_fa(code):
+    tokens = []
+    i = 0
+
+    while i < len(code):
+        c = code[i]
+
+        if c.isspace():
+            i += 1
+
+        elif is_letter(c) or c == "_":
+            start = i
+
+            while i < len(code) and (
+                is_letter(code[i]) or is_digit(code[i]) or code[i] == "_"
+            ):
+                i += 1
+
+            word = code[start:i]
+
+            if word in KEYWORDS:
+                kind = "KEYWORD"
+            else:
+                kind = "IDENTIFIER"
+
+            tokens.append((kind, word, start))
+
+        elif is_digit(c):
+            start = i
+
+            while i < len(code) and is_digit(code[i]):
+                i += 1
+
+            kind = "INTEGER"
+
+            if i < len(code) and code[i] == ".":
+                if i + 1 < len(code) and is_digit(code[i + 1]):
+                    i += 1
+
+                    while i < len(code) and is_digit(code[i]):
+                        i += 1
+
+                    kind = "REAL"
+
+            tokens.append((kind, code[start:i], start))
+
+        elif code[i:i+2] in OPERATORS:
+            tokens.append(("OPERATOR", code[i:i+2], i))
+            i += 2
+
+        elif c in ONE_OPERATORS:
+            tokens.append(("OPERATOR", c, i))
+            i += 1
+
+        elif c in SEPARATORS:
+            tokens.append(("SEPARATOR", c, i))
+            i += 1
+
+        else:
+            tokens.append(("ERROR", c, i))
+            i += 1
+
+    return tokens
+
+
+# ========== TESTS ==========
+
+TESTS = [
+    "int total = 25;",
+    "float average = 3.5;",
+    "x = _value + 100 * 0.5;",
+    "if (a >= 10 && b != 3.14)",
+    "i++ == j--",
+    "int a = 5 @ 3;",
+    "int 2value = 10;",
+    "x = 12.;",
+    "x = .5;",
+    "total-value",
+]
+
+
+# ========== COMPARISON ==========
+
+for code in TESTS:
+
+    regex = lexical_analysis_regex(code)
+    fa = lexical_analysis_fa(code)
+
+    print("\nCode:", code)
+    print("Regex:", regex)
+    print("FA:", fa)
+
+    if regex == fa:
+        print("Result: SAME")
+    else:
+        print("Result: DIFFERENT")
